@@ -84,7 +84,8 @@ On Linux, your user must be in the `dialout` group to open the serial port:
 
 ## Using it from K3_P3 Control
 
-In the Antennas window, set the KAT500 address to `<host>:4628`. Untick **Direct connect** so
+In the Antennas window, set the KAT500 IP to this computer and **Port** to `4628`, then click
+**Save**. The KAT500 section's title changes to "KAT500 Server". Untick **Direct connect** so
 the app sends the band and frequency. When the K3 changes band or VFO A settles, the KAT500
 recalls its memory for the new frequency.
 

@@ -1,0 +1,22 @@
+// Build script: embeds the WR9R icon and version info in the Windows .exe
+// (the same icon as K3_P3 Control). Does nothing on other systems.
+
+fn main() {
+    println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=wr9r.ico");
+
+    #[cfg(windows)]
+    {
+        let version = std::env::var("CARGO_PKG_VERSION").unwrap();
+        let mut res = winres::WindowsResource::new();
+        res.set_icon("wr9r.ico");
+        res.set("ProductVersion", &version);
+        res.set("ProductName", "KAT500 Server");
+        res.set("FileDescription", "Elecraft KAT500 network server");
+        res.set("CompanyName", "WR9R");
+        res.set("LegalCopyright", "Larry O'Cull");
+        if let Err(e) = res.compile() {
+            println!("cargo:warning=Failed to embed Windows resources: {}", e);
+        }
+    }
+}
