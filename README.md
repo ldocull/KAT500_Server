@@ -10,6 +10,31 @@ It uses the same `tuner::…` line protocol as Elecraft's KAT500 remote server, 
 switches band and **recalls its tuning memory at once, with no RF**. A remote station can change
 band on the radio and have the KAT500 follow before the first transmission.
 
+## With K3_P3 Control: tighter tuning for remote operation
+
+[K3_P3 Control](https://github.com/ldocull/K3_P3_control) runs the K3 / K3S from anywhere on
+the network. When the KAT500 is not wired to the K3 (no AUXBUS band data), the tuner has
+nothing to go on but RF. With Elecraft's server, a band change on the radio leaves the KAT500
+on the old band's settings until you transmit. The first transmission on the new band then
+goes into a mismatch while the tuner counts the frequency and switches.
+
+K3_P3 Control and KAT500 Server close that gap:
+
+1. K3_P3 Control watches VFO A over CAT. On a band change it sends KAT500 Server the band and
+   frequency right away. Within a band it sends the frequency once the VFO has been still for
+   0.4 s.
+2. KAT500 Server sends them straight to the tuner (`BN`, then `F`). The KAT500 switches band
+   and recalls its stored L/C settings for that frequency, with **no RF**.
+3. K3_P3 Control then selects the antenna and mode from its band table. The WR9R antenna
+   switch follows at the same time.
+
+So the tuner is already matched when you key up, as if the KAT500 were cabled to the radio.
+The radio, the tuner and the antenna switch can each be on a different computer.
+
+K3_P3 Control also shows what KAT500 Server reports: SWR, tune state, mode, antenna, KAT500
+faults (in red), and whether the tuner is answering. Pick the server with the KAT500 **Port**
+setting in its Antennas window: 4628 for KAT500 Server, 4627 for Elecraft's server.
+
 ## Elecraft's server and this one
 
 - KAT500 Server listens on **TCP port 4628**. Elecraft's server uses 4627, so the two never

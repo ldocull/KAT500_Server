@@ -26,6 +26,8 @@ pub enum Job {
 
 /// No reply for this long: the link is down, wake the KAT500 again.
 const LINK_TIMEOUT: Duration = Duration::from_secs(3);
+/// A write that makes no progress for this long means the port is stuck.
+const WRITE_TIMEOUT: Duration = Duration::from_secs(1);
 /// Slow poll (mode, antenna, band, frequency, fault) every this many cycles.
 const SLOW_EVERY: u32 = 5;
 
@@ -94,8 +96,31 @@ impl Link {
         if self.verbose {
             log(&format!("-> {}", cmd));
         }
-        self.port.write_all(cmd.as_bytes())?;
-        self.port.flush()
+        // The port's 20 ms timeout is for reads. A write that does not finish in time
+        // (USB serial adapters can be slow to take the bytes) returns 0 or TimedOut:
+        // keep going, and give up only when nothing goes out for WRITE_TIMEOUT.
+        let mut rest = cmd.as_bytes();
+        let mut deadline = Instant::now() + WRITE_TIMEOUT;
+        while !rest.is_empty() {
+            match self.port.write(rest) {
+                Ok(n) if n > 0 => {
+                    rest = &rest[n..];
+                    deadline = Instant::now() + WRITE_TIMEOUT;
+                }
+                Ok(_) => {}
+                Err(e)
+                    if e.kind() == std::io::ErrorKind::TimedOut
+                        || e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(e) => return Err(e),
+            }
+            if !rest.is_empty() && Instant::now() >= deadline {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::TimedOut,
+                    format!("could not send {} to the KAT500 for 1 s", cmd),
+                ));
+            }
+        }
+        Ok(())
     }
 
     /// Read replies for up to `wait` (returns early once `until` is seen, if given).
