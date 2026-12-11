@@ -1,0 +1,80 @@
+# Builds KAT500 Server for Windows and Linux.
+#  - Every push to master: builds and tests; download the files from the Actions tab.
+#  - Push a tag like v0.1.0: also creates a GitHub Release with them.
+
+name: Build
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed to create Releases
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test
+        run: cargo test --release --locked
+      - name: Build release
+        run: cargo build --release --locked
+      - name: Package the zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory pkg/KAT500_Server -Force | Out-Null
+          Copy-Item target/release/kat500_server.exe, README.md, LICENSE pkg/KAT500_Server/
+          Compress-Archive -Path pkg/KAT500_Server -DestinationPath KAT500_Server-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KAT500_Server-windows
+          path: KAT500_Server-windows-x64.zip
+          retention-days: 30
+      - name: Create GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: KAT500_Server-windows-x64.zip
+          generate_release_notes: true
+
+  build-linux:
+    # Oldest supported runner, so the binary also runs on newer distros (glibc 2.35+)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test
+        run: cargo test --release --locked
+      - name: Build release
+        run: cargo build --release --locked
+      - name: Build the .deb
+        run: |
+          cargo install cargo-deb --locked
+          cargo deb --no-build
+          cp target/debian/*.deb .
+      - name: Package the tarball
+        run: |
+          mkdir -p pkg/KAT500_Server
+          cp target/release/kat500_server README.md LICENSE packaging/linux/kat500-server.service pkg/KAT500_Server/
+          tar -C pkg -czf KAT500_Server-linux-x86_64.tar.gz KAT500_Server
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KAT500_Server-linux
+          path: |
+            *.deb
+            KAT500_Server-linux-x86_64.tar.gz
+          retention-days: 30
+      - name: Add them to the GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            *.deb
+            KAT500_Server-linux-x86_64.tar.gz

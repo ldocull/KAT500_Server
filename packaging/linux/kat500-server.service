@@ -1,0 +1,15 @@
+# systemd service for KAT500 Server.
+# Install: copy to /etc/systemd/system/, set User= (a user in the dialout group) and
+# the --config path, then: sudo systemctl enable --now kat500-server
+[Unit]
+Description=KAT500 Server (Elecraft KAT500 tuner over TCP)
+After=network.target
+
+[Service]
+User=ham
+ExecStart=/usr/bin/kat500_server --config /etc/kat500_server.json
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
