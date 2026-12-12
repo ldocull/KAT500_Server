@@ -1,0 +1,15 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build release",
+            "type": "shell",
+            "command": "cargo build --release",
+            "problemMatcher": "$rustc",
+            "group": { "kind": "build", "isDefault": true },
+            "presentation": { "reveal": "always", "clear": true },
+            // Shown by the Task Buttons extension (see settings.json), not by actboy168.tasks
+            "options": { "statusbar": { "hide": true } }
+        }
+    ]
+}

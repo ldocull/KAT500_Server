@@ -63,8 +63,9 @@ On Windows, open the zip and use **Extract All** before running the program.
    kat500_server --list-ports
    ```
 
-3. Run `kat500_server` once. It writes `kat500_server.json` in the current folder and starts.
-   Stop it with Ctrl+C, then edit the file:
+3. Run `kat500_server` once. It writes `kat500_server.json` and starts: on Windows the file goes
+   beside `kat500_server.exe`, on Linux in the current folder. Stop the server (Windows: right-click
+   its tray icon and choose **Quit**; Linux: Ctrl+C), then edit the file:
 
    ```json
    {
@@ -85,13 +86,20 @@ On Windows, open the zip and use **Extract All** before running the program.
    | `user`, `password` | The login clients must send. An empty password lets any client in |
    | `poll_ms` | How often SWR and tune state are read, 50 to 2000 ms |
 
-4. Run `kat500_server` again. It prints the KAT500's firmware and serial number once it is talking
+4. Run `kat500_server` again. It logs the KAT500's firmware and serial number once it is talking
    to the tuner.
+
+On Windows the server runs in the notification area (system tray), with no window. Hover over the
+WR9R icon to see the KAT500 link, SWR and number of clients. Right-click it to open the log, open the
+settings (in Notepad) or quit. The log is `kat500_server.log`, beside the settings file. After you
+change the settings, quit the server and start it again. If the server cannot start, for example
+because another copy already uses the port, it shows a message box.
 
 Other options:
 
 ```
 --config <file>   use this settings file
+--console         Windows: run in a console window instead of the tray
 --verbose         log every command sent to the KAT500 and every reply
 --help, --version
 ```
@@ -101,8 +109,10 @@ On Linux, your user must be in the `dialout` group to open the serial port:
 
 ### Run it at start-up
 
-- **Windows:** use Task Scheduler. Create a task that runs `kat500_server.exe` at log-on (or at
-  start-up), with "Start in" set to the folder holding `kat500_server.json`.
+- **Windows:** press Win+R, enter `shell:startup`, and put a shortcut to `kat500_server.exe` in
+  the folder that opens. The server then starts in the tray each time you log on. To run it
+  before anyone logs on, use Task Scheduler instead, with a task that runs
+  `kat500_server.exe --console` at start-up.
 - **Linux:** the release includes `kat500-server.service`. Copy it to `/etc/systemd/system/`,
   set `User=` to a user in the `dialout` group, put the settings in `/etc/kat500_server.json`,
   then run `sudo systemctl enable --now kat500-server`.

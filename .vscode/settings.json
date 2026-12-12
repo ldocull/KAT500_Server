@@ -1,0 +1,11 @@
+{
+    // Status-bar button (Task Buttons extension, spencerwmiles.vscode-task-buttons)
+    "VsCodeTaskButtons.showCounter": false,
+    "VsCodeTaskButtons.tasks": [
+        {
+            "label": "$(tools) Build release",
+            "task": "Build release",
+            "tooltip": "cargo build --release"
+        }
+    ]
+}

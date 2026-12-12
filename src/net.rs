@@ -34,6 +34,12 @@ impl Hub {
         Some(id)
     }
 
+    /// How many clients are logged in (for the Windows tray tooltip).
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub fn count(&self) -> usize {
+        self.clients.lock().unwrap().len()
+    }
+
     fn remove(&self, id: u64) {
         self.clients.lock().unwrap().retain(|(i, _)| *i != id);
     }
@@ -68,21 +74,27 @@ fn join(lines: &[String]) -> String {
     t
 }
 
+/// Open the TCP port (separate from serve, so a port in use is reported at once).
+pub fn listen(cfg: &Config) -> std::io::Result<TcpListener> {
+    let listener = TcpListener::bind(&cfg.listen)?;
+    log(&format!("Listening on {}", cfg.listen));
+    Ok(listener)
+}
+
+/// Take clients for ever.
 pub fn serve(
+    listener: TcpListener,
     cfg: &Config,
     hub: Arc<Hub>,
     state: Arc<Mutex<TunerState>>,
     jobs: Sender<Job>,
-) -> std::io::Result<()> {
-    let listener = TcpListener::bind(&cfg.listen)?;
-    log(&format!("Listening on {}", cfg.listen));
+) {
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
         let (hub, state, jobs) = (hub.clone(), state.clone(), jobs.clone());
         let (user, pass) = (cfg.user.clone(), cfg.password.clone());
         thread::spawn(move || client(stream, &user, &pass, &hub, &state, &jobs));
     }
-    Ok(())
 }
 
 fn client(

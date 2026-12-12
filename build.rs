@@ -5,8 +5,9 @@ fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=wr9r.ico");
 
+    // Only for a Windows .exe (not when building for Linux on a Windows machine)
     #[cfg(windows)]
-    {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         let version = std::env::var("CARGO_PKG_VERSION").unwrap();
         let mut res = winres::WindowsResource::new();
         res.set_icon("wr9r.ico");
