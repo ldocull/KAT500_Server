@@ -2,7 +2,7 @@
 //! passes every change on to the clients. Reopens the port if it goes away.
 
 use crate::{
-    config::Config,
+    config::{Config, Live},
     kat::{self, Reply, ReplySplitter},
     log,
     net::Hub,
@@ -32,7 +32,7 @@ const WRITE_TIMEOUT: Duration = Duration::from_secs(1);
 const SLOW_EVERY: u32 = 5;
 
 pub fn spawn(
-    cfg: Config,
+    live: Arc<Live>,
     state: Arc<Mutex<TunerState>>,
     hub: Arc<Hub>,
     jobs: Receiver<Job>,
@@ -40,25 +40,56 @@ pub fn spawn(
 ) {
     thread::spawn(move || {
         let mut last_error = String::new();
+        let mut last_gen = live.serial_gen();
         loop {
-            match open(&cfg) {
+            let gen = live.serial_gen();
+            if gen != last_gen {
+                last_error.clear();
+                last_gen = gen;
+            }
+            let cfg = live.get();
+            let error = match open(&cfg) {
                 Ok(port) => {
                     last_error.clear();
-                    session(port, &cfg, &state, &hub, &jobs, verbose);
+                    set_state(&state, &hub, |s| s.port_error = None);
+                    session(port, &cfg, gen, &live, &state, &hub, &jobs, verbose)
                 }
-                Err(e) => {
-                    if e != last_error {
-                        log(&format!("KAT500 port {}: {}", cfg.serial_port, e));
-                        last_error = e;
-                    }
+                Err(e) => Some(e),
+            };
+            if let Some(e) = &error {
+                if *e != last_error {
+                    log(&format!("KAT500 port {}", e));
+                    last_error = e.clone();
                 }
             }
-            set_state(&state, &hub, |s| *s = TunerState::default());
+            set_state(&state, &hub, |s| {
+                *s = TunerState { port_error: error, ..Default::default() }
+            });
             // Drop commands that came in while the KAT500 was not there
             while jobs.try_recv().is_ok() {}
-            thread::sleep(Duration::from_secs(3));
+            // Try again in 3 s, or at once when the settings change
+            for _ in 0..30 {
+                if live.serial_gen() != gen {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(100));
+            }
         }
     });
+}
+
+/// Serial port errors in plain words.
+fn port_error(port: &str, e: &str) -> String {
+    let low = e.to_ascii_lowercase();
+    if low.contains("access is denied") || low.contains("busy") {
+        format!("{} is in use by another program", port)
+    } else if low.contains("cannot find") || low.contains("no such file") {
+        format!("{} not found", port)
+    } else if low.contains("device") && low.contains("not") && low.contains("functioning") {
+        format!("{} was unplugged", port)
+    } else {
+        format!("{}: {}", port, e)
+    }
 }
 
 fn open(cfg: &Config) -> Result<Box<dyn SerialPort>, String> {
@@ -69,7 +100,7 @@ fn open(cfg: &Config) -> Result<Box<dyn SerialPort>, String> {
         .flow_control(serialport::FlowControl::None)
         .timeout(Duration::from_millis(20))
         .open()
-        .map_err(|e| e.to_string())
+        .map_err(|e| port_error(&cfg.serial_port, &e.to_string()))
 }
 
 /// Change the shared state and send the clients whatever changed.
@@ -166,14 +197,19 @@ impl Link {
     }
 }
 
+/// Talk to the KAT500 until it stops answering, the port fails or the settings change.
+/// Returns the port's error, if it failed.
+#[allow(clippy::too_many_arguments)]
 fn session(
     port: Box<dyn SerialPort>,
     cfg: &Config,
+    gen: u64,
+    live: &Live,
     state: &Arc<Mutex<TunerState>>,
     hub: &Hub,
     jobs: &Receiver<Job>,
     verbose: bool,
-) {
+) -> Option<String> {
     let mut link = Link { port, split: ReplySplitter::default(), verbose };
     match link.wake() {
         Ok(true) => {}
@@ -182,12 +218,9 @@ fn session(
                 "KAT500 on {} does not answer at {} bit/s - check the cable, power and speed",
                 cfg.serial_port, cfg.baud
             ));
-            return;
+            return None;
         }
-        Err(e) => {
-            log(&format!("KAT500 port {}: {}", cfg.serial_port, e));
-            return;
-        }
+        Err(e) => return Some(port_error(&cfg.serial_port, &e.to_string())),
     }
 
     let poll = Duration::from_millis(cfg.poll_ms);
@@ -267,9 +300,11 @@ fn session(
                 log("KAT500 stopped answering - reconnecting");
                 return Ok(());
             }
+            if live.serial_gen() != gen {
+                log("Serial settings changed - reopening the KAT500 port");
+                return Ok(());
+            }
         }
     })();
-    if let Err(e) = result {
-        log(&format!("KAT500 port {}: {}", cfg.serial_port, e));
-    }
+    result.err().map(|e| port_error(&cfg.serial_port, &e.to_string()))
 }

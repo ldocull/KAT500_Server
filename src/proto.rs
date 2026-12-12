@@ -87,6 +87,9 @@ pub struct TunerState {
     pub fault: Option<u8>,
     pub version: Option<String>,
     pub serial: Option<String>,
+    /// Why the serial port cannot be used (not found, in use, unplugged), for the
+    /// window. None while it is open, even if the KAT500 does not answer.
+    pub port_error: Option<String>,
 }
 
 impl TunerState {

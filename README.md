@@ -63,9 +63,13 @@ On Windows, open the zip and use **Extract All** before running the program.
    kat500_server --list-ports
    ```
 
-3. Run `kat500_server` once. It writes `kat500_server.json` and starts: on Windows the file goes
-   beside `kat500_server.exe`, on Linux in the current folder. Stop the server (Windows: right-click
-   its tray icon and choose **Quit**; Linux: Ctrl+C), then edit the file:
+3. **Windows:** run `kat500_server.exe`. Its window opens: choose the **KAT500 port** and
+   **Baud**, check the **TCP port**, and click **Apply**. That is all most setups need; the
+   settings are saved in `kat500_server.json` beside the `.exe`.
+
+   **Linux** (or for the settings the window does not show): run `kat500_server` once. It writes
+   `kat500_server.json` (on Linux in the current folder) and starts. Stop it with Ctrl+C, then
+   edit the file:
 
    ```json
    {
@@ -74,7 +78,9 @@ On Windows, open the zip and use **Extract All** before running the program.
      "listen": "0.0.0.0:4628",
      "user": "admin",
      "password": "admin",
-     "poll_ms": 200
+     "poll_ms": 200,
+     "start_in_tray": false,
+     "log_to_file": false
    }
    ```
 
@@ -85,21 +91,46 @@ On Windows, open the zip and use **Extract All** before running the program.
    | `listen` | Address and TCP port to serve on. `0.0.0.0` means every network interface |
    | `user`, `password` | The login clients must send. An empty password lets any client in |
    | `poll_ms` | How often SWR and tune state are read, 50 to 2000 ms |
+   | `start_in_tray` | Windows: start with only the tray icon, the window hidden |
+   | `log_to_file` | Write the log to `kat500_server.log`, beside the settings file |
 
 4. Run `kat500_server` again. It logs the KAT500's firmware and serial number once it is talking
    to the tuner.
 
-On Windows the server runs in the notification area (system tray), with no window. Hover over the
-WR9R icon to see the KAT500 link, SWR and number of clients. Right-click it to open the log, open the
-settings (in Notepad) or quit. The log is `kat500_server.log`, beside the settings file. After you
-change the settings, quit the server and start it again. If the server cannot start, for example
-because another copy already uses the port, it shows a message box.
+### The Windows window
+
+On Windows the server has a window and an icon in the notification area (system tray).
+
+![The KAT500 Server window: connected to the KAT500 on COM13, with one client](docs/window.png)
+
+- The banner at the top shows the KAT500 link:
+  - **green**: *KAT500 connected*;
+  - **yellow**: *Waiting for KAT500*, when the COM port is open but the tuner does not
+    answer (off, asleep, wrong cable or speed);
+  - **red**: *KAT500 not connected*, when the COM port cannot be opened (not found,
+    unplugged, or in use by another program).
+- Below it are the KAT500's firmware version and serial number, band, frequency, antenna, mode,
+  SWR and fault, and the TCP port with the number of clients.
+- **Settings**: KAT500 port, baud and TCP port take effect when you click **Apply**: the server
+  reopens the serial port or moves to the new TCP port without restarting. The KAT500 port list
+  is refreshed each time you open it. **Start in tray** and **Error logging to file** take
+  effect at once (logging is off by default).
+- **Activity** shows the last 200 log lines, whether or not logging to the file is on.
+- Closing or minimizing the window, or **Hide to tray**, leaves the server running in the tray.
+  Click the WR9R icon to show the window again. Hover over it to see the link, SWR and clients.
+  Right-click it to show the window, open the log or settings file (in Notepad), or quit.
+  **Quit** in the window asks first, since clients lose the tuner until it is started again.
+
+User, password and `poll_ms` are set only in the settings file; restart the server after changing
+them. If the TCP port is in use (another copy running, or Elecraft's server set to the same
+port), the window says so in red and you can choose another. Other errors that stop the server
+show a message box.
 
 Other options:
 
 ```
 --config <file>   use this settings file
---console         Windows: run in a console window instead of the tray
+--console         Windows: run in a console window instead of the window and tray
 --verbose         log every command sent to the KAT500 and every reply
 --help, --version
 ```

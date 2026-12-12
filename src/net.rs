@@ -1,7 +1,7 @@
 //! TCP clients: login, their commands to the KAT500, and every change back to them.
 
 use crate::{
-    config::Config,
+    config::Live,
     kat, log,
     proto::{parse_client_line, ClientCmd, TunerState},
     serial::Job,
@@ -11,7 +11,7 @@ use std::{
     net::{TcpListener, TcpStream},
     sync::{
         atomic::{AtomicU64, Ordering},
-        mpsc::Sender,
+        mpsc::{Receiver, Sender},
         Arc, Mutex,
     },
     thread,
@@ -75,25 +75,44 @@ fn join(lines: &[String]) -> String {
 }
 
 /// Open the TCP port (separate from serve, so a port in use is reported at once).
-pub fn listen(cfg: &Config) -> std::io::Result<TcpListener> {
-    let listener = TcpListener::bind(&cfg.listen)?;
-    log(&format!("Listening on {}", cfg.listen));
+pub fn listen(addr: &str) -> std::io::Result<TcpListener> {
+    let listener = TcpListener::bind(addr)?;
+    // serve polls, so it can switch to a new port from the window
+    listener.set_nonblocking(true)?;
+    log(&format!("Listening on {}", addr));
     Ok(listener)
 }
 
-/// Take clients for ever.
+/// Take clients for ever. A listener sent on `replace` takes over from the current
+/// one (a new TCP port from the window); the old one is closed.
 pub fn serve(
-    listener: TcpListener,
-    cfg: &Config,
+    mut listener: Option<TcpListener>,
+    live: Arc<Live>,
     hub: Arc<Hub>,
     state: Arc<Mutex<TunerState>>,
     jobs: Sender<Job>,
+    replace: Receiver<TcpListener>,
 ) {
-    for stream in listener.incoming() {
-        let Ok(stream) = stream else { continue };
+    loop {
+        while let Ok(l) = replace.try_recv() {
+            listener = Some(l);
+        }
+        let accepted = match &listener {
+            Some(l) => l.accept(),
+            None => Err(std::io::ErrorKind::WouldBlock.into()),
+        };
+        let stream = match accepted {
+            Ok((s, _)) => s,
+            Err(_) => {
+                thread::sleep(Duration::from_millis(50));
+                continue;
+            }
+        };
+        // Sockets from a non-blocking listener are non-blocking too on Windows
+        let _ = stream.set_nonblocking(false);
         let (hub, state, jobs) = (hub.clone(), state.clone(), jobs.clone());
-        let (user, pass) = (cfg.user.clone(), cfg.password.clone());
-        thread::spawn(move || client(stream, &user, &pass, &hub, &state, &jobs));
+        let cfg = live.get();
+        thread::spawn(move || client(stream, &cfg.user, &cfg.password, &hub, &state, &jobs));
     }
 }
 
