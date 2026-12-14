@@ -1,6 +1,6 @@
 [package]
 name = "kat500_server"
-version = "1.1.0"
+version = "1.1.1"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "Network server for the Elecraft KAT500 tuner: serial port to TCP, with band and frequency recall"

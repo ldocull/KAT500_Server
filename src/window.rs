@@ -140,7 +140,7 @@ pub fn create(shared: Shared) -> Option<&'static Ui> {
         let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
         let mut r = RECT { left: 0, top: 0, right: px(440), bottom: px(556) };
         AdjustWindowRectEx(&mut r, style, 0, 0);
-        let title = wide(&format!("KAT500 Server {}", env!("CARGO_PKG_VERSION")));
+        let title = wide(&format!("WR9R KAT500 Server V{}", env!("CARGO_PKG_VERSION")));
         let hwnd = CreateWindowExW(
             0,
             class.as_ptr(),
